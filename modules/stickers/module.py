@@ -9,9 +9,9 @@ import html
 import io
 import random
 
-from telegram import Update
+from telegram import InputSticker, Update
 from telegram.constants import ParseMode
-from telegram.error import BadRequest
+from telegram.error import BadRequest, Forbidden
 from telegram.ext import ContextTypes
 
 from core.errors import MeguError
@@ -22,6 +22,8 @@ from core.ratelimit import hit
 E = html.escape
 HTML = ParseMode.HTML
 COOLDOWN = 2.0
+PACK_LIMIT = 120      # máximo de Telegram por pack de stickers normales
+MAX_PACKS = 20
 
 
 def _replied_sticker(update):
@@ -102,6 +104,72 @@ async def cmd_sticker(update: Update, context: ContextTypes.DEFAULT_TYPE) -> Non
     await update.effective_message.reply_sticker(pick.file_id)
 
 
+def _is(error: BadRequest, *codes: str) -> bool:
+    text = error.message.lower().replace(" ", "_")
+    return any(c in text for c in codes)
+
+
+async def _find_set(context, name: str):
+    """El pack, o None si todavía no existe."""
+    try:
+        return await context.bot.get_sticker_set(name)
+    except BadRequest as e:
+        if _is(e, "stickerset_invalid"):
+            return None
+        raise
+
+
+async def _save_to_pack(context, user, kind: str, sticker: InputSticker) -> tuple[str, bool]:
+    """Guarda el sticker en el primer pack con espacio; lo crea si hace falta. Devuelve (nombre, creado).
+
+    El nombre del pack sale del comando y el ID del usuario, así que no hace falta guardar nada en la base de datos."""
+    for n in range(1, MAX_PACKS + 1):
+        number = "" if n == 1 else str(n)
+        name = f"{kind}{number}_{user.id}_by_{context.bot.username}"
+        pack = await _find_set(context, name)
+        if pack is None:
+            suffix = f" {kind} pack" + (f" {number}" if number else "")
+            title = (user.first_name or str(user.id))[:64 - len(suffix)] + suffix
+            await context.bot.create_new_sticker_set(user.id, name, title, [sticker])
+            return name, True
+        if len(pack.stickers) < PACK_LIMIT:
+            await context.bot.add_sticker_to_set(user.id, name, sticker)
+            return name, False
+    raise MeguError("Todos tus packs están llenos.")
+
+
+async def _take(update: Update, context: ContextTypes.DEFAULT_TYPE, kind: str) -> None:
+    msg, user = update.effective_message, update.effective_user
+    if msg.sender_chat is not None:
+        raise MeguError("No puedo crear packs para canales ni administradores anónimos.")
+    st = _replied_sticker(update)
+    if st.type != "regular":
+        raise MeguError("Solo puedo guardar stickers normales (no máscaras ni emojis personalizados).")
+    hit(context, f"stk:{user.id}", COOLDOWN)
+    fmt = "animated" if st.is_animated else "video" if st.is_video else "static"
+    emoji = context.args[0] if context.args else st.emoji or "🙂"
+    try:
+        name, created = await _save_to_pack(context, user, kind, InputSticker(st.file_id, [emoji], fmt))
+    except Forbidden:
+        raise MeguError("Primero abre mi chat privado, envía /start y vuelve a intentarlo.") from None
+    except BadRequest as e:
+        if _is(e, "peer_id_invalid", "user_not_found", "bot_was_blocked"):
+            raise MeguError("Primero abre mi chat privado, envía /start y vuelve a intentarlo.") from None
+        if _is(e, "emoji"):
+            raise MeguError("Ese emoji no es válido.") from None
+        raise MeguError(f"Telegram no permitió guardar el sticker: {e.message}") from None
+    done = "Pack creado y sticker guardado" if created else "Sticker guardado"
+    await msg.reply_text(f'{done}: <a href="https://t.me/addstickers/{E(name)}">ver pack</a>', parse_mode=HTML)
+
+
+async def cmd_kang(update: Update, context: ContextTypes.DEFAULT_TYPE) -> None:
+    await _take(update, context, "kang")
+
+
+async def cmd_steal(update: Update, context: ContextTypes.DEFAULT_TYPE) -> None:
+    await _take(update, context, "steal")
+
+
 U = Permission.USER
 MODULE = Module(
     name="stickers",
@@ -110,6 +178,10 @@ MODULE = Module(
                 "packs de nombre conocido (el de un sticker respondido o un enlace t.me/addstickers/…). "
                 "Búsqueda por emoji dentro de un pack incluida.",
     commands=(
+        CommandSpec("kang", cmd_kang, "Guarda un sticker en tu kang pack (respondiendo a él).", "/kang [emoji]", U,
+                    ("responde a un sticker y /kang", "responde a un sticker y /kang 🔥")),
+        CommandSpec("steal", cmd_steal, "Guarda un sticker en tu steal pack (respondiendo a él).", "/steal [emoji]", U,
+                    ("responde a un sticker y /steal",)),
         CommandSpec("stickerid", cmd_stickerid, "ID, emoji y pack de un sticker (respondiendo a él).", "/stickerid", U,
                     ("responde a un sticker y /stickerid",)),
         CommandSpec("getsticker", cmd_getsticker, "Descarga el archivo original de un sticker.", "/getsticker", U,

@@ -1,6 +1,6 @@
 # Megu 0.1.0 — referencia de comandos
 
-30 módulos · 149 comandos. Todos admiten `/` y `!` (p. ej. `/help` y `!help`).
+30 módulos · 151 comandos. Todos admiten `/` y `!` (p. ej. `/help` y `!help`).
 Generado automáticamente con `python scripts/gen_docs.py`; no lo edites a mano.
 
 ## Índice
@@ -32,7 +32,7 @@ Generado automáticamente con `python scripts/gen_docs.py`; no lo edites a mano.
 - [Reportes](#reportes) — 2 comandos
 - [Saludos](#saludos) — 11 comandos
 - [Settings](#settings) — 1 comandos
-- [Stickers](#stickers) — 4 comandos
+- [Stickers](#stickers) — 6 comandos
 - [Traductor](#traductor) — 2 comandos
 - [Triggers](#triggers) — 4 comandos
 
@@ -376,6 +376,8 @@ Herramientas de stickers. Aviso: Telegram no permite a los bots buscar packs por
 
 | Comando | Descripción | Permisos | Sintaxis / ejemplos |
 |---|---|---|---|
+| `/kang` | Guarda un sticker en tu kang pack (respondiendo a él). | Todos los usuarios | `/kang [emoji]`<br>`responde a un sticker y /kang`<br>`responde a un sticker y /kang 🔥` |
+| `/steal` | Guarda un sticker en tu steal pack (respondiendo a él). | Todos los usuarios | `/steal [emoji]`<br>`responde a un sticker y /steal` |
 | `/stickerid` | ID, emoji y pack de un sticker (respondiendo a él). | Todos los usuarios | `/stickerid`<br>`responde a un sticker y /stickerid` |
 | `/getsticker` | Descarga el archivo original de un sticker. | Todos los usuarios | `/getsticker`<br>`responde a un sticker y /getsticker` |
 | `/stickerpack` | Información de un pack. | Todos los usuarios | `/stickerpack [pack]`<br>`/stickerpack HotCherry`<br>`responde a un sticker y /stickerpack` |
