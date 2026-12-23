@@ -265,7 +265,7 @@ Una federación es una lista de bloqueos compartida: su propietario y administra
 
 ## Info
 
-/info muestra los datos de una persona (la tuya, o la del mensaje al que respondes / ID indicado): nombre, @usuario, ID, su rol en el grupo, los grupos en común con Megu y su descripción (la biografía de /usebio o, si no hay, la de Telegram cuando está disponible). Para no revelar grupos privados, solo ves los grupos en los que también estás tú. /stats muestra las estadísticas globales de Megu: tiempo activo, grupos donde está ahora, usuarios, mensajes y módulos; se guardan y no se pierden al reiniciar.
+/info muestra los datos de una persona (la tuya, o la del mensaje al que respondes / ID indicado): nombre, @usuario, ID, su rol en el grupo, la cantidad de grupos donde está junto a Megu y su descripción (la biografía de /usebio o, si no hay, la de Telegram cuando está disponible). /stats muestra las estadísticas globales de Megu: tiempo activo, grupos donde está ahora, usuarios, mensajes y módulos; se guardan y no se pierden al reiniciar.
 
 | Comando | Descripción | Permisos | Sintaxis / ejemplos |
 |---|---|---|---|

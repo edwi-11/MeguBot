@@ -125,7 +125,7 @@ async def test_info_shows_only_user_data_in_group(h):
     set_members(h, {50: member("administrator")})
     await h.send("/info", user_id=50, first="Luis")
     t = h.texts()[-1]
-    for frag in ("👤 <b>Luis</b>", "@u50", "ID: <code>50</code>", "En este grupo: administrador", "Grupos en común con Megu: Grupo Test", "Descripción: —"):
+    for frag in ("👤 <b>Luis</b>", "@u50", "ID: <code>50</code>", "En este grupo: administrador", "Grupos: 1", "Descripción: —"):
         assert frag in t, frag
     for gone in ("Megu</b> v", "Tiempo activo", "Mensajes procesados", "Usuarios registrados", "Módulos activos", "AFK", "Registro", "Apellido"):
         assert gone not in t, gone
@@ -135,7 +135,7 @@ async def test_info_private_has_no_group_role(h):
     await h.send("hola", user_id=50, first="Luis")                      # Megu conoce a Luis del grupo
     await h.send("/info", user_id=50, first="Luis", chat_type="private", chat_id=50)
     t = h.texts()[-1]
-    assert "En este grupo" not in t and "Grupo Test" in t and "ID: <code>50</code>" in t
+    assert "En este grupo" not in t and "Grupos: 1" in t and "ID: <code>50</code>" in t
 
 
 async def test_info_of_replied_user_with_description(h):
@@ -163,35 +163,30 @@ async def test_info_falls_back_to_telegram_bio(h):
 async def test_info_name_without_username_and_unknown_user_by_id(h):
     await h.send("/info 777", user_id=50)
     t = h.texts()[-1]
-    assert "Sin @usuario" in t and "ID: <code>777</code>" in t and "ninguno que yo conozca" in t
+    assert "Sin @usuario" in t and "ID: <code>777</code>" in t and "Grupos: 0" in t
 
 
-async def test_info_shared_groups_respect_privacy_and_membership(h):
-    for cid, title in ((-100, "Público"), (-200, "Privado"), (-300, "Compartido")):
-        await h.my_chat_member("member", chat_id=cid, title=title)
+async def test_info_shows_only_group_count(h):
     names = {-100: "Público", -200: "Privado", -300: "Compartido"}
-    for cid in (-100, -200, -300):
-        await h.send("hola", user_id=50, chat_id=cid, title=names[cid])   # Ana(50) está en los tres
-    for cid in (-100, -300):
-        await h.send("hola", user_id=51, chat_id=cid, title=names[cid])   # quien consulta (51) solo en dos
+    for cid, title in names.items():
+        await h.my_chat_member("member", chat_id=cid, title=title)
+        await h.send("hola", user_id=50, chat_id=cid, title=title)
     await h.send("/info", user_id=51, chat_id=-100, title="Público", reply_to=reply_from(50))
     t = h.texts()[-1]
-    assert "Compartido" in t and "Privado" not in t                  # no se revela el grupo privado donde solo está ella
-    await h.send("/info", user_id=2, chat_id=-100, title="Público", reply_to=reply_from(50))          # administrador global: ve todos
-    assert "Privado" in h.texts()[-1]
-    await h.send("/info", user_id=50, chat_id=-100, title="Público")   # ella misma: ve los tres
-    assert all(x in h.texts()[-1] for x in ("Público", "Privado", "Compartido"))
+    assert "Grupos: 3" in t and not any(n in t for n in names.values())
     h.api.get_chat_member.side_effect = lambda chat_id, user_id, **kw: member("left" if chat_id == -300 else "member")
-    await h.send("/info", user_id=50, chat_id=-100, title="Público")   # si ya salió de un grupo, no se lista
-    assert "Compartido" not in h.texts()[-1] and "Privado" in h.texts()[-1]
+    await h.send("/info", user_id=50, chat_id=-100, title="Público")   # si ya salió de un grupo, no se cuenta
+    assert "Grupos: 2" in h.texts()[-1]
 
 
 async def test_info_skips_groups_megu_has_left(h):
     await h.my_chat_member("member", chat_id=-400, title="Viejo")
     await h.send("hola", user_id=50, chat_id=-400, title="Viejo")
+    await h.send("/info", user_id=50, chat_type="private", chat_id=50)
+    before = h.texts()[-1]
     await h.my_chat_member("kicked", chat_id=-400)
-    await h.send("/info", user_id=50)
-    assert "Viejo" not in h.texts()[-1]
+    await h.send("/info", user_id=50, chat_type="private", chat_id=50)
+    assert "Grupos: 1" in before and "Grupos: 0" in h.texts()[-1]
 
 
 # ----------------------------------------------------------------------- Stats
