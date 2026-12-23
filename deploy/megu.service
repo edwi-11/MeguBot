@@ -1,0 +1,23 @@
+[Unit]
+Description=Megu - bot de Telegram
+After=network-online.target postgresql.service
+Wants=network-online.target
+
+[Service]
+Type=simple
+User=megu
+WorkingDirectory=/opt/megu
+EnvironmentFile=/opt/megu/.env
+ExecStartPre=/opt/megu/.venv/bin/alembic upgrade head
+ExecStart=/opt/megu/.venv/bin/python main.py
+Restart=always
+RestartSec=5
+# SIGTERM -> PTB cierra ordenadamente y vuelca las estadísticas pendientes
+KillSignal=SIGTERM
+TimeoutStopSec=30
+NoNewPrivileges=true
+ProtectSystem=full
+PrivateTmp=true
+
+[Install]
+WantedBy=multi-user.target
